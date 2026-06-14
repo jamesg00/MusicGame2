@@ -1,0 +1,5 @@
+C:/Users/deadt/source/repos/HappyGames/RhythmSDL3/build/CMakeFiles/RhythmSDL3.dir
+C:/Users/deadt/source/repos/HappyGames/RhythmSDL3/build/CMakeFiles/edit_cache.dir
+C:/Users/deadt/source/repos/HappyGames/RhythmSDL3/build/CMakeFiles/rebuild_cache.dir
+C:/Users/deadt/source/repos/HappyGames/RhythmSDL3/build/_deps/nlohmann_json-build/CMakeFiles/edit_cache.dir
+C:/Users/deadt/source/repos/HappyGames/RhythmSDL3/build/_deps/nlohmann_json-build/CMakeFiles/rebuild_cache.dir

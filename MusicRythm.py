@@ -8,15 +8,6 @@ import os
 # Initialize Pygame
 pygame.init()
 bg = pygame.image.load("assets/backgroundd.png")
-akey = pygame.transform.scale(pygame.image.load("assets/a keyy.png"), (60, 60))
-akey2 = pygame.transform.scale(pygame.image.load("assets/akey2.png"), (60, 60))
-skey = pygame.transform.scale(pygame.image.load("assets/s_light.png"), (60, 60))
-skey2 = pygame.transform.scale(pygame.image.load("assets/s_dark.png"), (60, 60))
-dkey = pygame.transform.scale(pygame.image.load("assets/d_light.png"), (60, 60))
-dkey2 = pygame.transform.scale(pygame.image.load("assets/d_dark.png"), (60, 60))
-fkey = pygame.transform.scale(pygame.image.load("assets/f_light.png"), (60, 60))
-fkey2 = pygame.transform.scale(pygame.image.load("assets/f_dark.png"), (60, 60))
-
 note_image = pygame.transform.scale(pygame.image.load("assets/tool.png"), (20, 20))
 
 # Load level data
@@ -31,9 +22,6 @@ NOTE_SPEED = 73.6
 LANE_WIDTH = SCREEN_WIDTH // 4
 HIT_Y = 525  # Aligning hit area with key sprites
 SCROLLING_TEXT_DURATION = 4000  
-
-
-
 NOTE_WIDTH, NOTE_HEIGHT = note_image.get_size()
 
 # Colors
@@ -48,13 +36,51 @@ LANES = [59, 137, 215, 293]
 # Screen setup
 screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
 pygame.display.set_caption('Rhythm Game')
-
 clock = pygame.time.Clock()
-
 notes = []
 title_font = pygame.font.Font('assets/upheavtt.ttf', 24)  
+trail_font = pygame.font.Font('assets/upheavtt.ttf', 14)  
+audio_controls_font = pygame.font.Font('assets/upheavtt.ttf', 24)
+audio_controls_options = ['Next','Pause']
 
-class TitleState:
+
+class AudioControl:
+    def __init__(self, audio_controls_options):
+        self.audio_controls_options = audio_controls_options
+        self.selected_option = 0
+        self.sin_offset = 0
+        self.hover_option = None
+        self.mouse_trail = []
+        self.trails = trails
+        self.selected_trail = 0
+        self.trail_dropdown_open = False
+        self.trail_rects = []
+        self.trail_dropdown_rect = pygame.Rect(10, 550, 150, 20)    
+   
+   
+    def handle_input(self, event):
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_UP:
+                self.selected_option = (self.selected_option - 1) % len(self.options)
+            elif event.key == pygame.K_DOWN:
+                self.selected_option = (self.selected_option + 1) % len(self.options)
+            elif event.key == pygame.K_RETURN:
+                return self.selected_option  
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            mouse_pos = pygame.mouse.get_pos()
+            if self.trail_dropdown_rect.collidepoint(mouse_pos):
+                self.trail_dropdown_open = not self.trail_dropdown_open
+            for i, trail_rect in enumerate(self.trail_rects):
+                if trail_rect.collidepoint(mouse_pos):
+                    self.selected_trail = i
+                    self.trail_dropdown_open = False
+        return None
+
+        
+        
+
+
+class TitleState:  
     def __init__(self):
         self.frame = 0
         self.animation1_frames = [pygame.image.load(f"animation1/frame{i:04d}.png") for i in range(120)]
@@ -141,6 +167,8 @@ class Menu:
                     self.trail_dropdown_open = False
         return None
 
+        
+    
     def draw(self, screen, title_font):
         screen.fill(BLACK)
 
@@ -160,8 +188,8 @@ class Menu:
 
       # Draw trail dropdown button
             pygame.draw.rect(screen, (255, 255, 255), self.trail_dropdown_rect) 
-            trail_text = title_font.render("Trail: " + self.trails[self.selected_trail], True, (0, 0, 0))
-            screen.blit(trail_text, (self.trail_dropdown_rect.x + 10, self.trail_dropdown_rect.y + 5))  
+            trail_text = trail_font.render("Trail: " + self.trails[self.selected_trail], True, (0, 0, 0))
+            screen.blit(trail_text, (self.trail_dropdown_rect.x + 10, self.trail_dropdown_rect.y + 5))
         if self.trail_dropdown_open:
             if not self.trail_rects:
                 self.trail_rects = []
@@ -208,18 +236,22 @@ class Menu:
                 pygame.draw.circle(s, (r, g, b), (2, 2), 2)
                 screen.blit(s, (int(x), int(y)))
         elif self.selected_trail == 2:
-                # Neon Trail
-                self.mouse_trail.append((mouse_pos, self.sin_offset))
-                if len(self.mouse_trail) > 100:
-                    self.mouse_trail.pop(0)
+    # Neon Circle Trail
+            self.mouse_trail.append((mouse_pos, self.sin_offset))
+            if len(self.mouse_trail) > 100:
+                self.mouse_trail.pop(0)
 
-                for i, (pos, offset) in enumerate(self.mouse_trail):
-                    color = (57, 255, 20)  # Neon green
-                    opacity = int(255 * (1 - i / len(self.mouse_trail)))
-                    s = pygame.Surface((5, 5), pygame.SRCALPHA)
-                    s.set_alpha(opacity)
-                    pygame.draw.circle(s, color, (2, 2), 2)
-                    screen.blit(s, pos)
+            for i, (pos, offset) in enumerate(self.mouse_trail):
+                color_angle = offset + i * 0.1
+                r = 57  # Neon green red component
+                g = 255  # Neon green green component
+                b = 20  # Neon green blue component
+                opacity = int(255 * (1 - i / len(self.mouse_trail)))
+                s = pygame.Surface((10, 10), pygame.SRCALPHA)
+                s.set_alpha(opacity)
+                pygame.draw.circle(s, (r, g, b), (5, 5), 5)
+                screen.blit(s, (pos[0] - 5, pos[1] - 5))
+
         elif self.selected_trail == 3:
             # Sparkle Trail
             self.mouse_trail.append((mouse_pos, self.sin_offset))
@@ -227,15 +259,19 @@ class Menu:
                 self.mouse_trail.pop(0)
 
             for i, (pos, offset) in enumerate(self.mouse_trail):
+                color_angle = offset + i * 0.1
+                r = int(math.sin(color_angle) * 128 + 128)
+                g = int(math.sin(color_angle + 2 * math.pi / 3) * 128 + 128)
+                b = int(math.sin(color_angle + 4 * math.pi / 3) * 128 + 128)
                 opacity = int(255 * (1 - i / len(self.mouse_trail)))
-                s = pygame.Surface((8, 8), pygame.SRCALPHA)
-                s.set_alpha(opacity)
-                # Draw 8-bit star
-                pygame.draw.line(s, (255, 255, 255), (0, 4), (8, 4), 2)
-                pygame.draw.line(s, (255, 255, 255), (4, 0), (4, 8), 2)
-                pygame.draw.line(s, (255, 255, 255), (0, 0), (8, 8), 2)
-                pygame.draw.line(s, (255, 255, 255), (8, 0), (0, 8), 2)
-                screen.blit(s, (pos[0] - 4, pos[1] - 4))
+                angle = offset + i * 0.05
+                points = [
+                    (pos[0] + math.cos(angle) * 4, pos[1] + math.sin(angle) * 4),
+                    (pos[0] + math.cos(angle + math.pi/2) * 4, pos[1] + math.sin(angle + math.pi/2) * 4),
+                    (pos[0] + math.cos(angle + math.pi) * 4, pos[1] + math.sin(angle + math.pi) * 4),
+                    (pos[0] + math.cos(angle + 3*math.pi/2) * 4, pos[1] + math.sin(angle + 3*math.pi/2) * 4)
+                ]
+                pygame.draw.polygon(screen, (r, g, b, opacity), points)
         elif self.selected_trail == 4:
                 # Fire Trail
                 self.mouse_trail.append((mouse_pos, self.sin_offset))
@@ -251,62 +287,68 @@ class Menu:
                     pygame.draw.circle(s, color, (fire_size // 2, fire_size // 2), fire_size // 2)
                     screen.blit(s, pos)
         elif self.selected_trail == 5:
-            # Rainbow Trail
-            self.mouse_trail.append((mouse_pos, self.sin_offset))
-            if len(self.mouse_trail) > 100:
-                self.mouse_trail.pop(0)
+                # Rainbow Trail
+                self.mouse_trail.append((mouse_pos, self.sin_offset))
+                if len(self.mouse_trail) > 100:
+                    self.mouse_trail.pop(0)
 
-            for i, (pos, offset) in enumerate(self.mouse_trail):
-                rainbow_angle = offset + i * 0.1
-                r = int(math.sin(rainbow_angle) * 128 + 128)
-                g = int(math.sin(rainbow_angle + 2 * math.pi / 3) * 128 + 128)
-                b = int(math.sin(rainbow_angle + 4 * math.pi / 3) * 128 + 128)
-                opacity = int(255 * (1 - i / len(self.mouse_trail)))
-                s = pygame.Surface((5, 5), pygame.SRCALPHA)
-                s.set_alpha(opacity)
-                pygame.draw.circle(s, (r, g, b), (2, 2), 2)
-                screen.blit(s, pos)
+                for i, (pos, offset) in enumerate(self.mouse_trail):
+                    rainbow_angle = offset + i * 0.1
+                    r = int(math.sin(rainbow_angle) * 128 + 128)
+                    g = int(math.sin(rainbow_angle + 2 * math.pi / 3) * 128 + 128)
+                    b = int(math.sin(rainbow_angle + 4 * math.pi / 3) * 128 + 128)
+                    opacity = int(255 * (1 - i / len(self.mouse_trail)))
+                    s = pygame.Surface((5, 5), pygame.SRCALPHA)
+                    s.set_alpha(opacity)
+                    pygame.draw.circle(s, (r, g, b), (2, 2), 2)
+                    screen.blit(s, pos)
         elif self.selected_trail == 6:
-            # Starburst Trail
-            if not hasattr(self, 'starburst_trails'):
-                self.starburst_trails = []
+                # Starburst Trail
+                if not hasattr(self, 'starburst_trails'):
+                    self.starburst_trails = []
+                    self.starburst_cooldown = 0
 
-            self.starburst_trails.append({
-                'pos': mouse_pos,
-                'stars': [
-                    {'x': mouse_pos[0], 'y': mouse_pos[1], 'vx': 2, 'vy': 2, 'opacity': 255},
-                    {'x': mouse_pos[0], 'y': mouse_pos[1], 'vx': -2, 'vy': 2, 'opacity': 255},
-                    {'x': mouse_pos[0], 'y': mouse_pos[1], 'vx': 2, 'vy': -2, 'opacity': 255},
-                    {'x': mouse_pos[0], 'y': mouse_pos[1], 'vx': -2, 'vy': -2, 'opacity': 255}
-                ]
-            })
+                self.starburst_cooldown += 1
+                if self.starburst_cooldown >= 10:
+                    self.starburst_cooldown = 0
+                    self.starburst_trails.append({
+                        'pos': mouse_pos,
+                        'stars': [
+                            {'x': mouse_pos[0], 'y': mouse_pos[1], 'vx': 2, 'vy': 2, 'opacity': 255, 'angle': 0},
+                            {'x': mouse_pos[0], 'y': mouse_pos[1], 'vx': -2, 'vy': 2, 'opacity': 255, 'angle': 0},
+                            {'x': mouse_pos[0], 'y': mouse_pos[1], 'vx': 2, 'vy': -2, 'opacity': 255, 'angle': 0},
+                            {'x': mouse_pos[0], 'y': mouse_pos[1], 'vx': -2, 'vy': -2, 'opacity': 255, 'angle': 0}
+                        ]
+                    })
 
-            for trail in self.starburst_trails:
-                for star in trail['stars']:
-                    star['x'] += star['vx']
-                    star['y'] += star['vy']
+                for trail in self.starburst_trails:
+                    for star in trail['stars']:
+                        star['x'] += star['vx']
+                        star['y'] += star['vy']
 
-                    if star['x'] < 0 or star['x'] > SCREEN_WIDTH:
-                        star['vx'] = -star['vx']
-                    if star['y'] < 0 or star['y'] > SCREEN_HEIGHT:
-                        star['vy'] = -star['vy']
+                        if star['x'] < 0 or star['x'] > SCREEN_WIDTH:
+                            star['vx'] = -star['vx']
+                        if star['y'] < 0 or star['y'] > SCREEN_HEIGHT:
+                            star['vy'] = -star['vy']
 
-                    star['opacity'] -= 5
-                    if star['opacity'] < 0:
-                        star['opacity'] = 0
+                        star['opacity'] -= 5
+                        if star['opacity'] < 0:
+                            star['opacity'] = 0
 
-                    s = pygame.Surface((8, 8), pygame.SRCALPHA)
-                    s.set_alpha(star['opacity'])
-                    # Draw 8-bit star
-                    pygame.draw.line(s, (255, 255, 255), (0, 4), (8, 4), 2)
-                    pygame.draw.line(s, (255, 255, 255), (4, 0), (4, 8), 2)
-                    pygame.draw.line(s, (255, 255, 255), (0, 0), (8, 8), 2)
-                    pygame.draw.line(s, (255, 255, 255), (8, 0), (0, 8), 2)
-                    screen.blit(s, (star['x'] - 4, star['y'] - 4))
+                        star['angle'] += 0.05
+                        color_angle = star['angle']
+                        r = int(math.sin(color_angle) * 128 + 128)
+                        g = int(math.sin(color_angle + 2 * math.pi / 3) * 128 + 128)
+                        b = int(math.sin(color_angle + 4 * math.pi / 3) * 128 + 128)
+                        points = [
+                            (star['x'] + math.cos(star['angle']) * 4, star['y'] + math.sin(star['angle']) * 4),
+                            (star['x'] + math.cos(star['angle'] + math.pi/2) * 4, star['y'] + math.sin(star['angle'] + math.pi/2) * 4),
+                            (star['x'] + math.cos(star['angle'] + math.pi) * 4, star['y'] + math.sin(star['angle'] + math.pi) * 4),
+                            (star['x'] + math.cos(star['angle'] + 3*math.pi/2) * 4, star['y'] + math.sin(star['angle'] + 3*math.pi/2) * 4)
+                        ]
+                        pygame.draw.polygon(screen, (r, g, b, star['opacity']), points)
 
-            self.starburst_trails = [trail for trail in self.starburst_trails if any(star['opacity'] > 0 for star in trail['stars'])]
-
-
+                self.starburst_trails = [trail for trail in self.starburst_trails if any(star['opacity'] > 0 for star in trail['stars'])]
 
     def draw_option(self, screen, font, option, idx):
         # Draw hovered option with sine wave movement and RGB letters
@@ -319,18 +361,13 @@ class Menu:
             char_surface = font.render(char, True, (r, g, b))
             screen.blit(char_surface, (SCREEN_WIDTH // 2 - len(option) * 20 // 2 + i * 20, 200 + idx * 50 + math.sin(self.sin_offset + idx) * 5))
 
-
-
-options = ['Play Level', 'Settings', 'Quit']
-
+options = ['Play Level','Settings','Level Editor','Quit']
 trails = ["No Trail", "RGB Trail", "Neon Trail", "Sparkle Trail", "Fire Trail", "Rainbow Trail", "Starburst Trail"]
-
-menu = Menu(["Play Level", "Settings", "Quit"], trails)
-
+menu = Menu(["Play Level", "Settings", "Level Editor", "Quit"], trails)
+audio_controls_options = ['Next','Pause']
 
 title_text = title_font.render("Rhythm Game", True, WHITE)
 title_rect = title_text.get_rect(center=(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2))
-
 
 # Define game states
 STATE_TITLE = 0
@@ -342,30 +379,53 @@ STATE_TRAIL_SELECTION = 5
 STATE_SCROLLED_TEXT = 6  
 STATE_FADE_OUT = 7
 STATE_FADE_IN = 8
-
+STATE_LEVEL_EDIT = 9
+STATE_PAUSE = 10
+STATE_BACKGROUND_SELECT = 11
 state = STATE_TITLE
-
-
 explosion_start_time = None
+
+# Add new variables
+background_images = ["assets/backgroundd.png", "assets/background2.png", "assets/background3.png"]
+current_background_index = 0
+bg = pygame.image.load(background_images[current_background_index])
+
+# Add pause button
+pause_button_rect = pygame.Rect(SCREEN_WIDTH - 100, 10, 80, 40)
+pause_button_color = (255, 255, 255)
+pause_button_text_color = (0, 0, 0)
+pause_button_font = pygame.font.Font('assets/upheavtt.ttf', 24)
+pause_button_text = 'Pause'
+pause_button_text_surface = pause_button_font.render(pause_button_text, True, pause_button_text_color)
+
+# Add background select button
+background_select_button_rect = pygame.Rect(SCREEN_WIDTH - 200, 10, 80, 40)
+background_select_button_color = (255, 255, 255)
+background_select_button_text_color = (0, 0, 0)
+background_select_button_font = pygame.font.Font('assets/upheavtt.ttf', 24)
+background_select_button_text = 'BG Select'
+background_select_button_text_surface = background_select_button_font.render(background_select_button_text, True, background_select_button_text_color)
 
 
 
 def load_songs():
     songs = []
-    for i in range(1, 7):
-        song = pygame.mixer.Sound('assets/song' + str(i) + '.mp3')
+    for i in range(1, 17):
+        song = pygame.mixer.Sound('assets/song/song' + str(i) + '.mp3')
         songs.append(song)
     return songs
 
+
+
 def play_random_song(songs):
     random_song = random.choice(songs)
-    random_song.play(-1)  # -1 to loop the song
+    
+    random_song.play()  # -1 to loop the song
+    
+        
 
 
 songs = load_songs()
-
-
-
 
 # Function to calculate NOTE_SPEED based on BPM
 def calculate_note_speed(bpm):
@@ -385,8 +445,6 @@ def drawPerfect(x, y):
     screen.blit(perfect_text, (x, y))
     pygame.display.update()
 
-
-
 def create_checkerboard_pattern(width, height, square_size, color, progress):
     pattern = pygame.Surface((width, height), pygame.SRCALPHA)
     for y in range(0, height, square_size):
@@ -402,8 +460,6 @@ def load_level_data():
     with open('json/level.json', 'r') as f:
         level_data = json.load(f)
     notes = [Note(note['lane'], note['time']) for note in level_data]
-
-
 
 menu_font = pygame.font.Font('assets/upheavtt.ttf', 36)
 
@@ -460,11 +516,8 @@ class Explosion:
             self.start_time = None  
             return False
 
-
 explosions = []
 explosion_frames = []
-
-
 
 explosion_path = 'assets/next'
 for i in range(1, 12): 
@@ -493,13 +546,6 @@ animation_frame_index = 0
 animation_x = 0  # Initialize animation position
 animation_y = 0  # Initialize animation positio
 
-
-
-
-
-
-
-
 def display_black_scrolling_text(text, duration):
     font = pygame.font.Font('assets/upheavtt.ttf', 32)
     text_surface = font.render(text, True, BLACK)
@@ -518,20 +564,13 @@ def display_black_scrolling_text(text, duration):
    
     return elapsed_time < duration
 
-
-
 music_file_path = 'assets/Awesomenarnia 124 (1).mp3'
 song_name = os.path.basename(music_file_path).replace('.mp3', '')
 
-
 enterMusic = 'assets/selection_01.mp3'
-
-
-
 
 running = True
 start_time = pygame.time.get_ticks()
-
 
 key_states = {
     pygame.K_a: False,
@@ -540,11 +579,8 @@ key_states = {
     pygame.K_f: False
 }
 
-
-
 note5_sound = pygame.mixer.Sound('assets/note5.mp3')
 note6_sound = pygame.mixer.Sound('assets/note6.mp3')
-
 
 selection_sounds_played = [False] * len(menu.options)
 
@@ -567,7 +603,6 @@ game_started = False
 trail_type = None
 star_trail = []
 
-
 key_states = {
     pygame.K_a: False,
     pygame.K_s: False,
@@ -582,6 +617,9 @@ key_rgb_values = {
     pygame.K_f: (255, 255, 255),
 }
 
+hit_text = ""
+hit_text_start_time = None
+hit_text_duration = 1000  # 1 second
 fade_in_start_time = None
 game_ended = False
 waiting_for_key = False
@@ -590,28 +628,63 @@ perfect_chain_text_alpha = 0
 perfect_chain_text_start_time = None
 perfect_chain_duration = 2000  # 2 seconds
 note_hit = False 
+hit_indicators = []  # List to store active hit indicators
+# Initialize mixer earlier
+pygame.mixer.init()
+explosions = []  # List to store active explosions
+# Preload music
+pygame.mixer.music.load(enterMusic)
 
+
+# Add new variables for the sine wave text
+sine_wave_text1 = "Pause"
+sine_wave_text2 = "Next Song"
+sine_wave_font = pygame.font.Font('assets/upheavtt.ttf', 24)
+sine_wave_amplitude = 10
+sine_wave_frequency = 0.005
+
+def draw_sine_wave_text(screen, text, font, base_x, base_y, current_time):
+    x_offset = base_x
+    for i, char in enumerate(text):
+        char_surface = font.render(char, True, WHITE)
+        char_rect = char_surface.get_rect(center=(x_offset + char_surface.get_width() / 2, base_y + sine_wave_amplitude * math.sin(current_time * sine_wave_frequency + i * 0.5)))
+        x_offset += char_surface.get_width()
+        if char_rect.collidepoint(pygame.mouse.get_pos()):
+            color_angle = pygame.time.get_ticks() * 0.01 + i * 0.1
+            r = int(math.sin(color_angle) * 128 + 128)
+            g = int(math.sin(color_angle + 2 * math.pi / 3) * 128 + 128)
+            b = int(math.sin(color_angle + 4 * math.pi / 3) * 128 + 128)
+            char_surface = font.render(char, True, (r, g, b))
+            char_rect.y += 5 * math.sin(pygame.time.get_ticks() * 0.01 + i * 0.1)
+        screen.blit(char_surface, char_rect)
+
+# Add new variables for buttons
+pause_button_rect = pygame.Rect(SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT - 50, 80, 40)
+next_song_button_rect = pygame.Rect(SCREEN_WIDTH // 2 + 70, SCREEN_HEIGHT - 50, 80, 40)
+
+
+
+
+# Main game loop
 while running:
     current_time = pygame.time.get_ticks() - start_time
     if state == STATE_TITLE:
-        
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_SPACE:
-
-                    pygame.mixer.init()
-                    pygame.mixer.music.load(enterMusic)
+                    # Music is already loaded, so just play it
                     pygame.mixer.music.play()
-                    animation_started = True
-
+                    # Transition to next state
+                    state = STATE_MENU  # Replace with your actual next state
+                    
         # Draw title screen
         screen.fill(BLACK)
 
         font_size = int(SCREEN_HEIGHT / 15)
         font = pygame.font.Font('assets/upheavtt.ttf', font_size)
-        rhythm_game_text = "deadat18 rhythm"
+        rhythm_game_text = "RythmMania!!!!"
         text_width = 0
         for char in rhythm_game_text:
             char_surface = font.render(char, True, WHITE)
@@ -650,150 +723,157 @@ while running:
                 char_surface = font.render(char, True, (r, g, b))
                 char_rect.y += 5 * math.sin(pygame.time.get_ticks() * 0.01 + i * 0.1)
             screen.blit(char_surface, char_rect)
-
-        if animation_started:
-            # Draw animation
-            frame = (current_time // 16) % 120  # 16ms per frame, 120 frames total
-            animation1_surface = animation1_frames[frame]
-            animation2_surface = animation2_frames[frame]
-            animation1_rect = animation1_surface.get_rect(center=(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2))
-            animation2_rect = animation2_surface.get_rect(center=(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2))
-            screen.blit(animation1_surface, animation1_rect)
-            #screen.blit(animation2_surface, animation2_rect)
-
-            # Wait for animation to finish
-            if frame >= 119:  # 120 frames total
-                animation_started = False
-                state = STATE_MENU  # Show menu
-
                     
         pygame.display.flip()
         clock.tick(60)
+# Add pause/resume and next song button handling
+    # Add pause/resume and next song button handling
     elif state == STATE_MENU:
-          #  print("Drawing trail with type:", trail_type)
-            
-            if not song_playing:
-                play_random_song(songs)
-                song_playing = True
+        
+        if not song_playing:
+            play_random_song(songs)
+            song_playing = True
 
-            opacity = 0  
-            # Handle menu events
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    running = False
-                if event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_k:
-                        trail_enabled = False
-                        if not trail_enabled:
-                            star_trail = [] 
-                    selected_option = menu.handle_input(event)
-                    if selected_option is not None:
-                        if selected_option == len(menu.options) - 1:
-                            running = False
-                        elif selected_option == 0: 
-                            state = STATE_SCROLLED_TEXT
-                            scroll_text_start_time = pygame.time.get_ticks()  
-                            pygame.mixer.stop()
-                            
-                            load_level_data()
-                            notes = [Note(note['lane'], note['time']) for note in level_data] 
-                        elif selected_option == 1:  
-                            state = STATE_SETTINGS
-                                    
-                elif event.type == pygame.MOUSEMOTION:
-                    mouse_pos = pygame.mouse.get_pos()
-                    for idx, option in enumerate(menu.options):
-                        option_rect = pygame.Rect(SCREEN_WIDTH // 2 - len(option) * 20 // 2, 200 + idx * 50, len(option) * 20, 30)
-                        if option_rect.collidepoint(mouse_pos) and not selection_sounds_played[idx]:
-                            note5_sound.play()
-                            selection_sounds_played[idx] = True
-                elif event.type == pygame.MOUSEBUTTONDOWN:
-                    mouse_pos = pygame.mouse.get_pos()
-                    if menu.trail_dropdown_rect.collidepoint(mouse_pos):
-                        menu.trail_dropdown_open = not menu.trail_dropdown_open
-                    for i, trail_rect in enumerate(menu.trail_rects):
-                        if trail_rect.collidepoint(mouse_pos):
-                            menu.selected_trail = i
-                            menu.trail_dropdown_open = False
-                    for idx, option in enumerate(menu.options):
-                        option_rect = pygame.Rect(SCREEN_WIDTH // 2 - len(option) * 20 // 2, 200 + idx * 50, len(option) * 20, 30)
-                        if option_rect.collidepoint(mouse_pos):
-                            if idx == len(menu.options) - 1:
-                                running = False
-                            elif idx == 0:
-                                state = STATE_SCROLLED_TEXT
-                                scroll_text_start_time = pygame.time.get_ticks()  # Store the start time
-                                pygame.mixer.stop()
-                                # Load the selected level
-                                load_level_data()
-                                notes = [Note(note['lane'], note['time']) for note in level_data]
-                                pygame.mixer.music.load('assets/Awesomenarnia 124 (1).mp3')
-                                pygame.mixer.music.play()
-                                start_time = pygame.time.get_ticks()  # Reset the start time
-                                state = STATE_GAME
-                            elif idx == 1:
-                                state = STATE_SETTINGS
-                    # Check if settings button is pressed
-                    settings_button_rect = pygame.Rect(SCREEN_WIDTH - 150, 10, 150, 20)
-                    if settings_button_rect.collidepoint(mouse_pos):
+        opacity = 0  
+        # Handle menu events
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_k:
+                    trail_enabled = False
+                    if not trail_enabled:
+                        star_trail = [] 
+                selected_option = menu.handle_input(event)
+                if selected_option is not None:
+                    if selected_option == len(menu.options) - 1:
+                        running = False
+                    elif selected_option == 0: 
+                        state = STATE_SCROLLED_TEXT
+                        scroll_text_start_time = pygame.time.get_ticks()  
+                        pygame.mixer.stop()
+                        
+                        load_level_data()
+                        notes = [Note(note['lane'], note['time']) for note in level_data] 
+                    elif selected_option == 1:  
+                        state = STATE_LEVEL_EDIT
+                    elif selected_option == 2:  
                         state = STATE_SETTINGS
-
-           
-            if not any(option_rect.collidepoint(pygame.mouse.get_pos()) for option_rect in [pygame.Rect(SCREEN_WIDTH // 2 - len(option) * 20 // 2, 200 + idx * 50, len(option) * 20, 30) for idx, option in enumerate(menu.options)]):
-                selection_sounds_played = [False] * len(menu.options)
-
-            # Draw menu
-            screen.fill(BLACK)
-            menu.draw(screen, menu_font)
-
-
-            if trail_enabled:
+                            
+            elif event.type == pygame.MOUSEMOTION:
                 mouse_pos = pygame.mouse.get_pos()
+                for idx, option in enumerate(menu.options):
+                    option_rect = pygame.Rect(SCREEN_WIDTH // 2 - len(option) * 20 // 2, 200 + idx * 50, len(option) * 20, 30)
+                    if option_rect.collidepoint(mouse_pos) and not selection_sounds_played[idx]:
+                        note5_sound.play()
+                        selection_sounds_played[idx] = True
+            elif event.type == pygame.MOUSEBUTTONDOWN:
+                mouse_pos = pygame.mouse.get_pos()
+                if pause_button_rect.collidepoint(mouse_pos):
+                    if pygame.mixer.music.get_busy():
+                        pygame.mixer.music.pause()
+                        pause_button_text = 'Resume'
+                        print("Paused!")
+                        note5_sound.play()
+                 
 
-                if previous_mouse_pos is not None and mouse_pos != previous_mouse_pos:
-                   
-                    screen.fill(BLACK)
-                    menu.draw(screen, menu_font)
+                    
+                        
+                elif next_song_button_rect.collidepoint(mouse_pos):
+                    
+                    note5_sound.play()
+                    
+                    #play_random_song(songs)
 
+                if menu.trail_dropdown_rect.collidepoint(mouse_pos):
+                    menu.trail_dropdown_open = not menu.trail_dropdown_open
+                for i, trail_rect in enumerate(menu.trail_rects):
+                    if trail_rect.collidepoint(mouse_pos):
+                        menu.selected_trail = i
+                        menu.trail_dropdown_open = False
+                for idx, option in enumerate(menu.options):
+                    option_rect = pygame.Rect(SCREEN_WIDTH // 2 - len(option) * 20 // 2, 200 + idx * 50, len(option) * 20, 30)
+                    if option_rect.collidepoint(mouse_pos):
+                        if idx == len(menu.options) - 1:
+                            running = False
+                        elif idx == 0:
+                            state = STATE_SCROLLED_TEXT
+                            scroll_text_start_time = pygame.time.get_ticks()  # Store the start time
+                            pygame.mixer.stop()
+                            # Load the selected level
+                            load_level_data()
+                            notes = [Note(note['lane'], note['time']) for note in level_data]
+                            pygame.mixer.music.load('assets/Awesomenarnia 124 (1).mp3')
+                            pygame.mixer.music.play()
+                            start_time = pygame.time.get_ticks()  # Reset the start time
+                            state = STATE_GAME
+                        elif idx == 1:
+                            state = STATE_SETTINGS
+                        # Check if settings button is pressed
+                        settings_button_rect = pygame.Rect(SCREEN_WIDTH - 150, 10, 150, 20)
+                        if settings_button_rect.collidepoint(mouse_pos):
+                            state = STATE_SETTINGS
+                        elif idx == 2:
+                            state = STATE_LEVEL_EDIT
 
+    
+        if not any(option_rect.collidepoint(pygame.mouse.get_pos()) for option_rect in [pygame.Rect(SCREEN_WIDTH // 2 - len(option) * 20 // 2, 200 + idx * 50, len(option) * 20, 30) for idx, option in enumerate(menu.options)]):
+            selection_sounds_played = [False] * len(menu.options)
 
-                for i, (x, y, opacity) in enumerate(star_trail):
-                    opacity += 10
-                    if opacity > 255:
-                        opacity = 255
-                    star_trail[i] = (x, y, opacity)
+        # Draw menu
+        screen.fill(BLACK)
+        menu.draw(screen, menu_font)
 
-                    '''
-                    # Draw star with chosen trail pattern
-                    if menu.selected_trail == 2:  # No trail
-                        pass
-                    elif menu.selected_trail == 0:  # RGB Trail
-                        color_angle = pygame.time.get_ticks() * 0.01 + i * 0.1
-                        r = int(math.sin(color_angle) * 128 + 128)
-                        g = int(math.sin(color_angle + 2 * math.pi / 3) * 128 + 128)
-                        b = int(math.sin(color_angle + 4 * math.pi / 3) * 128 + 128)
-                        s = pygame.Surface((5, 5), pygame.SRCALPHA)
-                        pygame.draw.circle(s, (r, g, b, opacity), (2, 2), 2)
-                        screen.blit(s, (x, y))
-                    elif menu.selected_trail == 1:  # Fading Trail
-                        s = pygame.Surface((5, 5), pygame.SRCALPHA)
-                        color = (57, 255, 20)  # Neon green
-                        pygame.draw.circle(s, (color[0], color[1], color[2], opacity), (2, 2), 2)
-                        screen.blit(s, (x, y))
-'''
-             
-                star_trail = [(x, y, opacity) for x, y, opacity in star_trail if 0 < x < SCREEN_WIDTH and 0 < y < SCREEN_HEIGHT]
+        if trail_enabled:
+            mouse_pos = pygame.mouse.get_pos()
 
-               
-                previous_mouse_pos = mouse_pos
-            else:
-                star_trail = []
-                previous_mouse_pos = None
+            if previous_mouse_pos is not None and mouse_pos != previous_mouse_pos:
+                screen.fill(BLACK)
+                menu.draw(screen, menu_font)
 
-            pygame.display.flip()
-            clock.tick(60)
-   
+            for i, (x, y, opacity) in enumerate(star_trail):
+                opacity += 10
+                if opacity > 255:
+                    opacity = 255
+                star_trail[i] = (x, y, opacity)
 
+            star_trail = [(x, y, opacity) for x, y, opacity in star_trail if 0 < x < SCREEN_WIDTH and 0 < y < SCREEN_HEIGHT]
+
+            previous_mouse_pos = mouse_pos
+        else:
+            star_trail = []
+            previous_mouse_pos = None
+
+        # Draw sine wave text
+        current_time = pygame.time.get_ticks()
+        color_angle = current_time * 0.01  # Slow down the speed of the color change
+        r = int(math.sin(color_angle) * 128 + 128)
+        g = int(math.sin(color_angle + 2 * math.pi / 3) * 128 + 128)
+        b = int(math.sin(color_angle + 4 * math.pi / 3) * 128 + 128)
+        rgb_color = (r, g, b)
+
+        # Pause button text
+        if pause_button_rect.collidepoint(pygame.mouse.get_pos()):
+            pause_text_surface = sine_wave_font.render(pause_button_text, True, rgb_color)
+            # Apply sine wave effect
+            sine_wave_y = SCREEN_HEIGHT - 50 + int(math.sin(current_time * 0.01) * 5)
+            screen.blit(pause_text_surface, (SCREEN_WIDTH // 2 - 150, sine_wave_y))
+        else:
+            pause_text_surface = sine_wave_font.render(pause_button_text, True, (255, 255, 255))
+            screen.blit(pause_text_surface, (SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT - 50))
+
+        # Next song button text
+        if next_song_button_rect.collidepoint(pygame.mouse.get_pos()):
+            next_song_text_surface = sine_wave_font.render(sine_wave_text2, True, rgb_color)
+            # Apply sine wave effect
+            sine_wave_y = SCREEN_HEIGHT - 50 + int(math.sin(current_time * 0.01) * 5)
+            screen.blit(next_song_text_surface, (SCREEN_WIDTH // 2 + 70, sine_wave_y))
+        else:
+            next_song_text_surface = sine_wave_font.render(sine_wave_text2, True, (255, 255, 255))
+            screen.blit(next_song_text_surface, (SCREEN_WIDTH // 2 + 70, SCREEN_HEIGHT - 50))
+
+        pygame.display.flip()
+        clock.tick(60)
     elif state == STATE_SETTINGS:
         # Draw settings window
         screen.fill(BLACK)
@@ -868,10 +948,40 @@ while running:
         screen.blit(sfx_volume_text, sfx_volume_text_rect)
 
    
-        back_button_image = pygame.image.load('assets/Back' + str(back_button_frame) + '.png')
-        back_button_image = pygame.transform.scale(back_button_image, (25, 25))
-        back_button_rect = pygame.Rect(settings_window_rect.x + 10, settings_window_rect.y + 140, 25, 25)
-        screen.blit(back_button_image, back_button_rect)
+
+        # Add back text label
+        back_text = "Back"
+        back_font = pygame.font.Font('assets/upheavtt.ttf', 24)
+        back_text_surface = back_font.render(back_text, True, WHITE)
+        back_text_rect = back_text_surface.get_rect(center=(settings_window_rect.x + settings_window_rect.width / 2, settings_window_rect.y + settings_window_rect.height - 30))
+
+        # Hover effect
+        mouse_pos = pygame.mouse.get_pos()
+        if back_text_rect.collidepoint(mouse_pos):
+            # RGB color changing effect
+            color_angle = pygame.time.get_ticks() * 0.01
+            r = int(math.sin(color_angle) * 128 + 128)
+            g = int(math.sin(color_angle + 2 * math.pi / 3) * 128 + 128)
+            b = int(math.sin(color_angle + 4 * math.pi / 3) * 128 + 128)
+            back_text_surface = back_font.render(back_text, True, (r, g, b))
+
+            # Sine wave movement
+            back_text_rect.y += 5 * math.sin(pygame.time.get_ticks() * 0.01)
+
+        # Blinking effect on click
+        if back_button_animation:
+            current_time = pygame.time.get_ticks()
+            if current_time - back_button_animation_time > 100:
+                back_button_animation_time = current_time
+                back_text_surface = back_font.render(back_text, True, WHITE if back_button_frame % 2 == 0 else BLACK)
+                back_button_frame += 1
+            if back_button_frame > 5:
+                state = STATE_MENU
+                back_button_frame = 1
+                back_button_animation = False
+
+        screen.blit(back_text_surface, back_text_rect)
+
 
         
         for event in pygame.event.get():
@@ -888,7 +998,7 @@ while running:
                     new_volume = (mouse_pos[0] - sfx_volume_meter_rect.x) / 280
                     note5_sound.set_volume(new_volume)
                     note6_sound.set_volume(new_volume)
-                elif back_button_rect.collidepoint(mouse_pos):
+                elif back_text_rect.collidepoint(mouse_pos):
                     back_button_animation = True
                     back_button_animation_time = pygame.time.get_ticks()
                     note6_sound.play()
@@ -899,6 +1009,7 @@ while running:
                     pygame.mixer.music.set_volume(new_volume)
                     for song in songs:
                         song.set_volume(new_volume)
+                
                 elif sfx_volume_meter_rect.collidepoint(mouse_pos) and pygame.mouse.get_pressed()[0]:
                     new_volume = (mouse_pos[0] - sfx_volume_meter_rect.x) / 280
                     note5_sound.set_volume(new_volume)
@@ -907,32 +1018,64 @@ while running:
                 if event.key == pygame.K_ESCAPE:
                     state = STATE_MENU
 
-       
-        if back_button_animation:
-            current_time = pygame.time.get_ticks()
-            if current_time - back_button_animation_time > 100:
-                back_button_frame += 1
-                back_button_animation_time = current_time
-            if back_button_frame > 5:
-                state = STATE_MENU
-                back_button_frame = 1
-                back_button_animation = False
+
 
         pygame.display.flip()
         clock.tick(60)
 
 
-    elif state == STATE_GAME:
-                
+    # Add pause state handling
+    elif state == STATE_PAUSE:
+        screen.fill(BLACK)
+        pause_text = font.render("Paused", True, WHITE)
+        screen.blit(pause_text, (SCREEN_WIDTH // 2 - pause_text.get_width() // 2, SCREEN_HEIGHT // 2 - pause_text.get_height() // 2))
+        pygame.display.flip()
 
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_p:
+                    state = STATE_GAME
+
+    # Add background select state handling
+    elif state == STATE_BACKGROUND_SELECT:
+        screen.fill(BLACK)
+        select_text = font.render("Select Background", True, WHITE)
+        screen.blit(select_text, (SCREEN_WIDTH // 2 - select_text.get_width() // 2, 50))
+
+        for i, bg_image in enumerate(background_images):
+            bg_thumbnail = pygame.transform.scale(pygame.image.load(bg_image), (100, 100))
+            bg_rect = bg_thumbnail.get_rect(center=(SCREEN_WIDTH // 2, 150 + i * 120))
+            screen.blit(bg_thumbnail, bg_rect.topleft)
+            if bg_rect.collidepoint(pygame.mouse.get_pos()):
+                if pygame.mouse.get_pressed()[0]:
+                    current_background_index = i
+                    bg = pygame.image.load(background_images[current_background_index])
+                    state = STATE_GAME
+
+        pygame.display.flip()
+
+
+    elif state == STATE_GAME:
 
         game_started = True
         game_time = current_time - game_start_time
+        hit_text_x = 0  # Initialize with default value
+        hit_text_y = 0  # Initialize with default value 
+                # Draw pause button
+        pygame.draw.rect(screen, pause_button_color, pause_button_rect)
+        screen.blit(pause_button_text_surface, (pause_button_rect.x + 10, pause_button_rect.y + 5))
+
+        # Draw background select button
+        pygame.draw.rect(screen, background_select_button_color, background_select_button_rect)
+        screen.blit(background_select_button_text_surface, (background_select_button_rect.x + 10, background_select_button_rect.y + 5))
+
+   
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
             
-       
             if event.type == pygame.KEYDOWN:
                 if event.key in key_states:
                     key_states[event.key] = True
@@ -941,76 +1084,79 @@ while running:
                     g = int(math.sin(color_angle + 2 * math.pi / 3) * 128 + 128)
                     b = int(math.sin(color_angle + 4 * math.pi / 3) * 128 + 128)
                     key_rgb_values[event.key] = (r, g, b)
+                    print(f"Key down: {event.key}, RGB: {key_rgb_values[event.key]}")
             if event.type == pygame.KEYUP:
                 if event.key in key_states:
                     key_states[event.key] = False
-                    
                     key_rgb_values[event.key] = (255, 255, 255)
-                    '''
-                    if event.key == pygame.K_a:  # Start animation on "a" key hit
-                        animation_start_time = pygame.time.get_ticks()
-                        animation_frame_index = 0
-                        animation_x = random.randint(0, SCREEN_WIDTH - animation_frames[0].get_width())
-                        animation_y = random.randint(0, SCREEN_HEIGHT - animation_frames[0].get_height())
-                    '''
-          
+                    print(f"Key up: {event.key}")
 
-            
-        
         # Update notes
         for note in notes:
             note.update(current_time)
             
-
-      
         keys = pygame.key.get_pressed()
         for note in notes[:]:
+            if note.y > HIT_Y + NOTE_HEIGHT:
+                notes.remove(note)
+                hit_text = "Miss"
+                hit_text_x = LANES[note.lane]
+                hit_text_y = note.y
+                hit_text_start_time = pygame.time.get_ticks()
+                hit_indicators.append({
+                    'text': hit_text,
+                    'x': hit_text_x,
+                    'y': hit_text_y,
+                    'start_time': hit_text_start_time
+                })
+                
+                if perfect_chain > 0:
+                    perfect_chain = 0
+                    print("Note missed, Perfect chain reset")
             if HIT_Y - NOTE_HEIGHT <= note.y <= HIT_Y + NOTE_HEIGHT:
-
                 if keys[KEYS[note.lane]]:
-                    
-                   
-
-
-
                     notes.remove(note)
                     score += 1
                     note_hit = True
-                        
-        
+
                     explosion_start_time = pygame.time.get_ticks()
                     explosion_frame_index = 0
                     explosion_x = LANES[note.lane] - 7
                     explosion_y = HIT_Y
+                    explosions.append({
+                        'x': explosion_x,
+                        'y': explosion_y,
+                        'start_time': explosion_start_time,
+                        'frame_index': explosion_frame_index
+                    })
 
-
-
-
-
-                if note_hit:
                     perfect_chain += 1
                     note_hit = False  
-                else:
-                    if perfect_chain > 0:
-                        perfect_chain = 0
 
-                if perfect_chain >= 5:
-                    perfect_chain_text_start_time = pygame.time.get_ticks()
-                    perfect_chain_text_alpha = 255
+                    if perfect_chain >= 10:
+                        perfect_chain_text_start_time = pygame.time.get_ticks()
+                        perfect_chain_text_alpha = 255
 
-                    '''
-                    if KEYS[note.lane] == pygame.K_a:
-                        animation_start_time = pygame.time.get_ticks()
-                        animation_frame_index = 0
-                        animation_x = random.randint(0, SCREEN_WIDTH - animation_frames[0].get_width())
-                        animation_y = random.randint(0, SCREEN_HEIGHT - animation_frames[0].get_height())
-                    '''
-                print(perfect_chain)
-    
+                    # Determine hit accuracy
+                    if abs(note.y - HIT_Y) < 10:
+                        hit_text = "Perfect"
+                    elif abs(note.y - HIT_Y) < 20:
+                        hit_text = "OK"
+
+                    hit_text_start_time = pygame.time.get_ticks()
+                    hit_text_x = LANES[note.lane]
+                    hit_text_y = HIT_Y  # Set to HIT_Y to match the hit line
+                    hit_indicators.append({
+                        'text': hit_text,
+                        'x': hit_text_x,
+                        'y': hit_text_y,
+                        'start_time': hit_text_start_time
+                    })
+
+                    print(f"Note hit: lane {note.lane}, Perfect chain: {perfect_chain}")
+
+        # Remove notes that have reached the bottom of the screen
         notes = [note for note in notes if note.y <= SCREEN_HEIGHT]
-
-
-        
 
         
         screen.fill(BLACK)
@@ -1021,10 +1167,16 @@ while running:
         
         font = pygame.font.Font('assets/upheavtt.ttf', 80)
         keys = ['A', 'S', 'D', 'F']
+   
         key_x_positions = [59, 137, 215, 295] 
         key_y_position = HIT_Y - 18
+
+        black_x_positions = [59-10, 137-10, 215-10, 295-10]
+        black_y_position = ((HIT_Y - 18)+5)
+
         wave_amplitude = 10
         wave_frequency = 0.005
+
 
         key_press_timers = {
             'A': 0,
@@ -1033,12 +1185,29 @@ while running:
             'F': 0,
         }
 
+        black_key_press_timers = {
+            'A': 0,
+            'S': 0,
+            'D': 0,
+            'F': 0,
+        }
+
+
         key_rgb_values = {
             'A': (255, 255, 255),
             'S': (255, 255, 255),
             'D': (255, 255, 255),
             'F': (255, 255, 255),
         }
+
+        black_key_rgb_values = {
+            'A': (0, 0, 0),
+            'S': (0, 0, 0),
+            'D': (0, 0, 0),
+            'F': (0, 0, 0),
+        }
+
+
 
         for i, key in enumerate(keys):
             color = key_rgb_values[key]
@@ -1076,34 +1245,53 @@ while running:
             else:
                 key_press_timers[key] = 0
                 key_rgb_values[key] = (255, 255, 255)
+                blackColor = (0,0,0)
 
             key_surface = font.render(key, True, color)
+            black_key_surface = font.render(key, True, blackColor)
             key_width = key_surface.get_width()
             key_height = key_surface.get_height()
             wave_y = key_y_position + wave_amplitude * math.sin(current_time * wave_frequency + i * 0.5)
-            screen.blit(key_surface, (key_x_positions[i], wave_y))
+            black_wave_y = black_y_position + wave_amplitude * math.sin(current_time * wave_frequency + i * 0.5)
+            screen.blit(black_key_surface, (key_x_positions[i], black_wave_y))
+            screen.blit(key_surface, (black_x_positions[i], wave_y))
+
+
+
                 
 
 
 
-        
-        if perfect_chain >= 5:
-            font = pygame.font.Font('assets/upheavtt.ttf', 32)
-            perfect_chain_text = f'Perfect Chain: {perfect_chain}'
-            perfect_chain_surface = font.render(perfect_chain_text, True, (255, 255, 255))
-            perfect_chain_x = SCREEN_WIDTH / 2 - perfect_chain_surface.get_width() / 2
-            perfect_chain_y = 20
 
-            if perfect_chain_text_start_time is not None:
-                elapsed_time = pygame.time.get_ticks() - perfect_chain_text_start_time
-                perfect_chain_text_alpha = int(255 * (1 - (elapsed_time / perfect_chain_duration)))
-                if perfect_chain_text_alpha < 0:
-                    perfect_chain_text_alpha = 0
+    # Display hit text
+        hit_text_duration = 800  # Set the duration to 800 milliseconds (0.8 seconds)
 
-            perfect_chain_surface.set_alpha(perfect_chain_text_alpha)
-            screen.blit(perfect_chain_surface, (perfect_chain_x, perfect_chain_y))      
+        for indicator in hit_indicators[:]:
+            elapsed_time = pygame.time.get_ticks() - indicator['start_time']
+            if elapsed_time < hit_text_duration:
+                font = pygame.font.Font('assets/upheavtt.ttf', 17)
+                if indicator['text'] == "Perfect":
+                    color_angle = current_time * 0.01
+                    r = int(math.sin(color_angle) * 128 + 128)
+                    g = int(math.sin(color_angle + 2 * math.pi / 3) * 128 + 128)
+                    b = int(math.sin(color_angle + 4 * math.pi / 3) * 128 + 128)
+                    color = (r, g, b)
+                elif indicator['text'] == "OK":
+                    color = (255, 165, 0)  # Orange
+                else:
+                    color = (255, 0, 0)  # Red
 
-        
+                alpha = int(255 * (1 - (elapsed_time / hit_text_duration)))
+                if alpha < 0:
+                    alpha = 0
+
+                wave_y = indicator['y'] + wave_amplitude * math.sin(current_time * wave_frequency)
+                hit_surface = font.render(indicator['text'], True, color)
+                hit_surface.set_alpha(alpha)
+                screen.blit(hit_surface, (indicator['x'], wave_y))
+            else:
+                hit_indicators.remove(indicator)
+            
         if animation_start_time is not None:
             elapsed_time = pygame.time.get_ticks() - animation_start_time
             frame_duration = 1000 // FPS  
@@ -1152,16 +1340,29 @@ while running:
 
             base_x = 10  
             base_y = 10  
+
+            fade_in_start_time = None
+            if perfect_chain >= 10:
+                
+                color_angle = current_time * 0.01
+                r = int(math.sin(color_angle) * 128 + 128)
+                g = int(math.sin(color_angle + 2 * math.pi / 3) * 128 + 128)
+                b = int(math.sin(color_angle + 4 * math.pi / 3) * 128 + 128)
+                score_color = (r, g, b)
+            else:
+                score_color = WHITE
+
             for i, char in enumerate(score_text):
-                char_surface = font.render(char, True, WHITE)
+                char_surface = font.render(char, True, score_color)
                 char_width = char_surface.get_width()
-                # Calculate the wave y-offset
+                
                 wave_y = base_y + wave_amplitude * math.sin(current_time * wave_frequency + i * 0.5)
                 screen.blit(char_surface, (base_x, wave_y))
                 
                 base_x += char_width
-            fade_in_start_time = None
+        
         else:
+            
             if fade_in_start_time is None:
                 fade_in_start_time = pygame.time.get_ticks()
 
@@ -1259,7 +1460,15 @@ while running:
             pygame.draw.rect(screen, (255, 255, 255), (button_rect.x - 4, button_rect.y - 4, button_rect.width + 8, button_rect.height + 8), 1, border_radius=10)
 
             for event in pygame.event.get():
+                
                 if event.type == pygame.MOUSEBUTTONDOWN:
+                            
+                    if pause_button_rect.collidepoint(event.pos):
+                        state = STATE_PAUSE
+                        pygame.mixer.music.pause()
+                    elif background_select_button_rect.collidepoint(event.pos):
+                        state = STATE_BACKGROUND_SELECT
+
                     if button_rect.collidepoint(event.pos):
                      
                         pygame.mixer.music.stop()
@@ -1267,7 +1476,16 @@ while running:
                         
                         fade_out_start_time = pygame.time.get_ticks()
                         fade_out_time = 500  # 0.5 seconds
+                        score = 0
+                        score_color = WHITE
+  
                         state = STATE_FADE_OUT
+                if event.type == pygame.KEYDOWN:
+                    key_states[event.key] = False
+                if event.type == pygame.KEYUP:
+                    key_states[event.key] = False
+                
+    
     elif state == STATE_FADE_OUT:
         
         fade_out_alpha = int(255 * (1 - (pygame.time.get_ticks() - fade_out_start_time) / fade_out_time))
@@ -1282,9 +1500,9 @@ while running:
             state = STATE_FADE_IN
             fade_in_start_time = pygame.time.get_ticks()
             fade_in_time = 500  # 0.5 seconds                    
-        
-    
+
     elif state == STATE_FADE_IN:
+
        
         fade_in_alpha = int(255 * (pygame.time.get_ticks() - fade_in_start_time) / fade_in_time)
         if fade_in_alpha > 255:
@@ -1300,6 +1518,31 @@ while running:
         
         if fade_in_alpha == 255:
             state = STATE_MENU 
+
+    
+    
+    elif state == STATE_LEVEL_EDIT:
+        print("level edit!")
+        screen.fill(BLACK)  # Clear the screen with black
+
+        pygame.mixer.pause()
+
+
+        # Main loop for state handling
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    state = STATE_MENU
+                    pygame.mixer.unpause()
+
+
+
+        pygame.display.flip()  # Update the display
+        clock.tick(60)
+
 
     pygame.display.flip()
 
